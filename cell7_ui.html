@@ -1,0 +1,277 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><title>CELL-7 AUTONOMOUS AGENT</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:ital,wght@0,400;0,500;1,400&family=Syne:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#070a0f;--s1:#0f1523;--s2:#161e30;--b0:rgba(255,255,255,0.06);--b1:rgba(255,255,255,0.1);--text:#e2e8f0;--muted:#64748b;--green:#10b981;--red:#ef4444;--amber:#f59e0b;--blue:#3b82f6;--purple:#8b5cf6;--fm:'DM Mono',monospace;--fn:'Syne',sans-serif;}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0} body{background:var(--bg);color:var(--text);font-family:var(--fn);font-size:13px;height:100vh;display:flex;flex-direction:column;}
+.topbar{padding:12px 20px;background:var(--s1);border-bottom:1px solid var(--b0);display:flex;justify-content:space-between;align-items:center;}
+.main{display:flex;flex:1;overflow:hidden;} .col{display:flex;flex-direction:column;gap:12px;padding:12px;border-right:1px solid var(--b0);overflow-y:auto;}
+.panel{background:var(--s1);border:1px solid var(--b0);border-radius:8px;display:flex;flex-direction:column;} .ph{padding:10px 14px;border-bottom:1px solid var(--b0);font-weight:600;font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:0.05em;} .pb{padding:14px;}
+.btn{background:var(--s2);color:var(--text);border:1px solid var(--b1);padding:8px 14px;border-radius:6px;cursor:pointer;font-family:var(--fn);font-size:12px;font-weight:500;width:100%;margin-bottom:8px;transition:0.2s;} .btn:hover{background:var(--b0);}
+.bg-p{color:#fff;background:var(--purple);border-color:var(--purple);} .bg-p:hover{background:#7c3aed;}
+.bg-g{color:#fff;background:var(--green);border-color:var(--green);}
+input, textarea{width:100%;background:var(--s2);color:var(--text);border:1px solid var(--b1);padding:8px 10px;font-family:var(--fm);margin-bottom:12px;outline:none;border-radius:6px;font-size:12px;} input:focus, textarea:focus{border-color:var(--blue);}
+textarea{resize:vertical; min-height:90px;}
+.tout{font-family:var(--fm);font-size:12px;color:var(--text);white-space:pre-wrap;flex:1;overflow-y:auto;padding:14px;line-height:1.6;}
+.lc{color:var(--red)} .lw{color:var(--amber)} .ls{color:var(--muted)} .la{color:var(--green)} .lb{color:var(--blue)} .lp{color:var(--purple)}
+.modal-bg{display:none;position:fixed;inset:0;background:rgba(0,0,0,.85);z-index:100;align-items:center;justify-content:center;} .modal-bg.open{display:flex}
+.modal{background:var(--s1);border:1px solid var(--b1);border-radius:12px;width:900px;max-width:95vw;height:85vh;display:flex;flex-direction:column;box-shadow: 0 20px 50px rgba(0,0,0,0.5);} 
+.modal-head{padding:16px 20px;border-bottom:1px solid var(--b0);display:flex;justify-content:space-between;align-items:center;} 
+.modal-body{flex:1;overflow-y:auto;padding:24px 32px;font-family:var(--fm);font-size:13px;white-space:pre-wrap;line-height:1.7;color:#f8fafc;}
+.report-title{font-family:var(--fn);font-size:24px;color:var(--blue);margin-bottom:20px;font-weight:700;}
+</style>
+</head>
+<body>
+<div class="topbar">
+  <div style="font-weight:700; display:flex; align-items:center; gap:8px; font-size:15px;">
+    CELL-<span style="color:var(--purple)">7</span> ReAct AGENT CORE
+  </div>
+  <div><span id="lmStat" style="color:var(--muted)">AI Engine: Offline</span> | <span id="apiStat" style="color:var(--muted)">Probe: Offline</span></div>
+</div>
+<div class="main">
+  <div class="col" style="width:300px; flex-shrink:0;">
+    <div class="panel"><div class="ph">Connection Settings</div><div class="pb">
+      <label style="font-size:10px; color:var(--muted);">Target IP (Probe)</label>
+      <input id="cfgBackend" value="http://192.168.89.128:5000">
+      <label style="font-size:10px; color:var(--muted);">AI Endpoint (LM Studio)</label>
+      <input id="cfgHost" value="http://localhost:1234">
+      <label style="font-size:10px; color:var(--muted);">Model Name</label>
+      <input id="cfgModel" value="qwen2.5-7b">
+      <div style="display:flex; gap:8px; margin-top:4px;">
+        <button class="btn" onclick="pingLM()">Ping AI</button>
+        <button class="btn" onclick="pingBackend()">Ping Target</button>
+      </div>
+    </div></div>
+    
+    <div class="panel" style="flex:1;"><div class="ph">Agent Directives & Policy</div><div class="pb" style="display:flex;flex-direction:column; height:100%;">
+      <div style="font-size:11px; color:var(--muted); margin-bottom:10px; line-height:1.4;">
+        The agent will follow this checklist autonomously. It will decide which tools to use to verify these rules.
+      </div>
+      <label style="font-size:10px; color:var(--muted);">Compliance Checklist / Rules</label>
+      <textarea id="auditChecklist" style="flex:1;">1. Windows Defender must be ACTIVE.
+2. No unnecessary ports (like 445 or 3389) should be listening to 0.0.0.0.
+3. Check for external CVEs via NIST database.
+4. Scan the local subnet for potential lateral movement targets.
+5. Check Windows Event Logs for suspicious activities (e.g., failed logins, new users).</textarea>
+    </div></div>
+  </div>
+
+  <div class="col" style="flex:1;">
+    <div class="panel" style="flex:1; display:flex; flex-direction:column;">
+      <div class="ph" style="display:flex; justify-content:space-between;">
+        <span>Agent OODA Loop (Live Reasoning)</span>
+        <button class="btn" style="width:auto; padding:2px 8px; margin:0;" onclick="clearLog()">Clear</button>
+      </div>
+      <div class="tout" id="tout"></div>
+    </div>
+  </div>
+
+  <div class="col" style="width:280px; flex-shrink:0;">
+    <div class="panel"><div class="ph">Agent Operations</div><div class="pb">
+      <div style="font-size:11px; color:var(--muted); margin-bottom:12px; line-height:1.5;">
+        Deploys the autonomous ReAct agent. It will iteratively think, use tools, gather data, and compile the final assessment.
+      </div>
+      <button class="btn bg-p" style="padding:14px; font-size:14px; font-weight:600; text-transform:uppercase;" onclick="runReActAgent()">Deploy Autonomous Agent</button>
+      
+      <hr style="border:0; border-top:1px solid var(--b0); margin:16px 0;">
+      <span style="font-size:10px; color:var(--muted); margin-bottom:8px; display:block;">Manual Overrides (Debug Tools)</span>
+      <button class="btn" onclick="runSingleScan('system')">Fetch System Data</button>
+      <button class="btn" onclick="runSingleScan('security')">Fetch Security Data</button>
+      <button class="btn" onclick="runSingleScan('network')">Fetch Network Data</button>
+      <button class="btn" onclick="runSingleScan('active_sweep')">Active Network Sweep</button>
+      <button class="btn" onclick="runSingleScan('cve_lookup')">Query NIST Database</button>
+      <button class="btn" onclick="runSingleScan('eventlogs')">Fetch Event Logs (SIEM)</button>
+    </div></div>
+  </div>
+</div>
+
+<div class="modal-bg" id="modal">
+  <div class="modal">
+    <div class="modal-head">
+      <span style="font-weight:700; color:var(--green); font-size:16px;">Final Agent Assessment Report</span>
+      <div>
+        <button class="btn bg-p" style="width:auto; margin:0; margin-right:8px;" onclick="copyReport()">Copy Markdown</button>
+        <button class="btn" style="width:auto; margin:0;" onclick="closeReport()">Close</button>
+      </div>
+    </div>
+    <div class="modal-body" id="reportPre"></div>
+  </div>
+</div>
+
+<script>
+let streaming=false;
+
+function log(msg, cls='ls'){ const o=document.getElementById('tout'), d=document.createElement('div'); d.className='ll '+cls; d.innerHTML=msg; o.appendChild(d); o.scrollTop=o.scrollHeight; }
+function clearLog(){ document.getElementById('tout').innerHTML=''; }
+
+function getBackend() { return document.getElementById('cfgBackend').value.trim(); }
+
+async function pingBackend(){
+  try { const r=await fetch(`${getBackend()}/probe/system`, {signal:AbortSignal.timeout(3000)}).then(x=>x.json()); document.getElementById('apiStat').textContent='Probe: Online'; document.getElementById('apiStat').style.color='var(--green)'; log(`[+] Target Probe Connected. OS: ${r.os}`, 'la'); } catch(e) { log(`[-] Target Probe Offline: ${e.message}`, 'lc'); }
+}
+async function pingLM(){
+  try { const host=document.getElementById('cfgHost').value.trim(); const r=await fetch(`${host}/v1/models`,{signal:AbortSignal.timeout(3000)}).then(x=>x.json()); document.getElementById('lmStat').textContent='AI Engine: Online'; document.getElementById('lmStat').style.color='var(--purple)'; log(`[+] AI Connected. Using model: ${document.getElementById('cfgModel').value}`, 'la'); } catch(e) { log(`[-] AI Engine Offline`, 'lc'); }
+}
+
+async function fetchData(endpoint) {
+  try {
+    const data = await fetch(`${getBackend()}/probe/${endpoint}`).then(x=>x.json());
+    return data;
+  } catch(e) { return {"error": `Failed to reach probe: ${e.message}`}; }
+}
+
+async function runSingleScan(endpoint) {
+  if(streaming) return;
+  const data = await fetchData(endpoint);
+  if(data) {
+    const formattedData = JSON.stringify(data, null, 2);
+    log(`\n<span style="color:var(--blue)">--- ${endpoint.toUpperCase()} DATA ---</span>\n${formattedData}\n`, 'la');
+  }
+}
+
+// OODA Loop Communication
+async function callLLM(messages) {
+  const host=document.getElementById('cfgHost').value.trim(), model=document.getElementById('cfgModel').value.trim();
+  const body={model, temperature:0.2, max_tokens: 4000, messages:messages}; // Added generous max_tokens
+  const resp = await fetch(`${host}/v1/chat/completions`, { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body) });
+  if(!resp.ok) throw new Error(`HTTP ${resp.status}`);
+  return (await resp.json()).choices[0].message.content;
+}
+
+// -----------------------------------------------------------
+// THE ReAct AGENT CORE LOGIC
+// -----------------------------------------------------------
+async function runReActAgent() {
+  if(streaming) return;
+  streaming = true;
+  clearLog();
+  log(`<strong>>>> INITIATING AUTONOMOUS AGENT OODA LOOP <<<</strong>`, 'lp');
+  
+  const checklist = document.getElementById('auditChecklist').value.trim();
+  const valid_tools = ["system", "security", "network", "active_sweep", "cve_lookup", "eventlogs"];
+
+  const SYSTEM_PROMPT = `You are CELL-7, an elite Autonomous Security Agent.
+Your objective is to audit a remote target system, gather intelligence using your tools, and evaluate it against the user's checklist.
+
+You have access to the following tools:
+- system: Gets basic OS, user, and domain info.
+- security: Checks Defender, UAC, and security policies.
+- network: Gets listening ports and ARP tables.
+- active_sweep: Actively pings the local subnet to find other live hosts.
+- cve_lookup: Queries the NIST NVD database for vulnerabilities matching the target OS.
+- eventlogs: Fetches recent critical Windows Security event logs (e.g., failed logins 4625, new users 4720).
+
+CHECKLIST TO VERIFY:
+${checklist}
+
+INSTRUCTIONS:
+You must work in a strict loop. In each turn, evaluate what you know, and decide what to do next.
+Your response MUST strictly follow this format:
+
+THOUGHT: <Explain your reasoning. What do you know? What do you need to find out next?>
+ACTION: [CALL: <tool_name>]
+
+Example:
+THOUGHT: I need to check if there have been any brute-force attempts.
+ACTION: [CALL: eventlogs]
+
+Wait for the system to provide the "TOOL RESULT". Do NOT call multiple tools at once.
+Once you have gathered enough information from the tools to answer the checklist, finish by outputting:
+THOUGHT: I have all the data I need to complete my objective.
+ACTION: [CALL: DONE]
+
+...followed immediately by your Final Professional Security Assessment Report in Markdown format.`;
+
+  // Agent Memory Initialization
+  let memory = [
+    {role: 'system', content: SYSTEM_PROMPT},
+    {role: 'user', content: 'START OPERATION. What is your first action?'}
+  ];
+
+  let turn = 1;
+  const max_turns = 10;
+
+  while(turn <= max_turns) {
+    log(`\n<span style="color:var(--blue)">---[ CYCLE ${turn} ]--------------------------------------</span>`, 'ls');
+    log(`<em>[🧠 AI is analyzing current state...]</em>`, 'ls');
+    
+    try {
+      // 1. Query the AI for the next move
+      let ai_response = await callLLM(memory);
+      memory.push({role: 'assistant', content: ai_response});
+
+      // 2. Parse THOUGHT and ACTION
+      let thoughtMatch = ai_response.match(/THOUGHT:\s*(.+)/i);
+      let callMatch = ai_response.match(/\[CALL:\s*([a-zA-Z0-9_]+)\]/i);
+
+      if (thoughtMatch) log(`<span style="color:var(--amber)">THOUGHT:</span> ${thoughtMatch[1]}`, 'lw');
+      else log(`<span style="color:var(--amber)">THOUGHT:</span> (No explicit thought provided)`, 'lw');
+
+      if (!callMatch) {
+        log(`[!] Format error. Forcing agent to retry format.`, 'lc');
+        memory.push({role: 'user', content: 'SYSTEM ERROR: You must provide an action using the [CALL: <tool_name>] format.'});
+        turn++; continue;
+      }
+
+      let tool_name = callMatch[1].toLowerCase();
+      log(`<span style="color:var(--green)">ACTION:</span> Executing Tool -> <strong>${tool_name}</strong>`, 'la');
+
+      // 3. Check for completion (DONE)
+      if (tool_name === 'done') {
+        log(`\n<strong>[SUCCESS] OPERATION COMPLETE. Compiling Report...</strong>`, 'lp');
+        
+        // Isolate the markdown report
+        let reportText = ai_response.split(/\[CALL:\s*DONE\]/i)[1];
+
+        // SMART FAILSAFE: If the AI forgot to write the report (hit token limit or just stopped)
+        if (!reportText || reportText.trim().length < 50) {
+            log(`<em>[🤖 AI stopped early. Forcing final report generation...]</em>`, 'lw');
+            
+            memory.push({role: 'user', content: 'You have successfully completed the audit and called DONE. Now, output ONLY the Final Professional Security Assessment Report in Markdown format based on all the data you gathered.'});
+            
+            reportText = await callLLM(memory);
+        }
+
+        document.getElementById('reportPre').textContent = reportText.trim();
+        document.getElementById('modal').classList.add('open');
+        break;
+      }
+
+      // 4. Execute tool via HTTP
+      if (valid_tools.includes(tool_name)) {
+        log(`Fetching data from probe...`, 'ls');
+        let tool_result = await fetchData(tool_name);
+        let result_string = JSON.stringify(tool_result, null, 2);
+        
+        log(`<em>[+] Tool returned ${result_string.length} bytes of data.</em>`, 'lb');
+        
+        // 5. Feed data back to AI
+        memory.push({role: 'user', content: `TOOL RESULT from '${tool_name}':\n${result_string}\n\nWhat is your next action?`});
+      } else {
+        log(`[!] Agent tried non-existent tool: ${tool_name}`, 'lc');
+        memory.push({role: 'user', content: `SYSTEM ERROR: Tool '${tool_name}' does not exist. Valid tools: ${valid_tools.join(', ')}`});
+      }
+
+    } catch (e) {
+      log(`[FATAL ERROR] Agent loop crashed: ${e.message}`, 'lc');
+      break;
+    }
+    turn++;
+  }
+
+  if(turn > max_turns) log(`\n[!] MAXIMUM CYCLES REACHED. Agent halted.`, 'lc');
+  streaming = false;
+}
+
+function closeReport() { document.getElementById('modal').classList.remove('open'); }
+function copyReport() { 
+  navigator.clipboard.writeText(document.getElementById('reportPre').textContent);
+  alert("Markdown report copied to clipboard!");
+}
+
+log('CELL-7 ReAct AGENT INITIALIZED', 'la');
+</script>
+</body>
+</html>
